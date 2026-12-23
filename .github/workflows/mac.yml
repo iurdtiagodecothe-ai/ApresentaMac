@@ -1,0 +1,44 @@
+name: Build Mac
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Gerar projeto Xcode
+        run: xcodegen generate
+
+      - name: Compilar para Mac (Catalyst)
+        run: |
+          xcodebuild \
+            -project Apresenta.xcodeproj \
+            -scheme Apresenta \
+            -configuration Release \
+            -destination 'generic/platform=macOS,variant=Mac Catalyst' \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM=""
+
+      - name: Assinar localmente e compactar
+        run: |
+          APP=$(find build/Build/Products -maxdepth 2 -name "Apresenta.app" | head -n 1)
+          echo "App: $APP"
+          codesign --force --deep --sign - --entitlements Config/Apresenta.entitlements "$APP"
+          ditto -c -k --keepParent "$APP" Apresenta-Mac.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Apresenta-Mac
+          path: Apresenta-Mac.zip
